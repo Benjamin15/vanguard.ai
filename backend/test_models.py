@@ -1,7 +1,7 @@
 import pytest
 from datetime import datetime, timezone
 from pydantic import ValidationError
-from backend.models import GithubProject, ArxivPaper, ArxivAuthor, ScoringResult
+from models import GithubProject, ArxivPaper, ArxivAuthor, ScoringResult
 
 def test_github_project_validation():
     # Test valid payload

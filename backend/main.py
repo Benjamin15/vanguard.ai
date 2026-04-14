@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import polars as pl
 from pydantic import BaseModel
 
-app = FastAPI(title="ArxHub API")
+app = FastAPI(title="vanguard.ai API")
 
 app.add_middleware(
     CORSMiddleware,

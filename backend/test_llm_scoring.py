@@ -1,8 +1,8 @@
 import pytest
 from unittest.mock import AsyncMock, patch
 from datetime import datetime, timezone
-from backend.models import ArxivPaper, ArxivAuthor, ScoringResult
-from backend.llm_scorer import score_paper, score_project
+from models import ArxivPaper, ArxivAuthor, ScoringResult
+from llm_scorer import score_paper, score_project
 
 @pytest.mark.asyncio
 async def test_score_paper_mocked():

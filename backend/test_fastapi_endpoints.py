@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 import polars as pl
 from pathlib import Path
-from backend.main import app, DATA_DIR
+from main import app, DATA_DIR
 
 client = TestClient(app)
 

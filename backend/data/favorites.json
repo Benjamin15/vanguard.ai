@@ -1,0 +1,34 @@
+[
+  {
+    "id": "http://arxiv.org/abs/2604.09327v1",
+    "type": "paper",
+    "data": {
+      "title": "From Frames to Events: Rethinking Evaluation in Human-Centric Video Anomaly Detection",
+      "summary": "Pose-based Video Anomaly Detection (VAD) has gained significant attention for its privacy-preserving nature and robustness to environmental variations. However, traditional frame-level evaluations treat video as a collection of isolated frames, fundamentally misaligned with how anomalies manifest and are acted upon in the real world. In operational surveillance systems, what matters is not the flagging of individual frames, but the reliable detection, localization, and reporting of a coherent anomalous event, a contiguous temporal episode with an identifiable onset and duration. Frame-level metrics are blind to this distinction, and as a result, they systematically overestimate model performance for any deployment that requires actionable, event-level alerts. In this work, we propose a shift toward an event-centric perspective in VAD. We first audit widely used VAD benchmarks, including SHT[19], CHAD[6], NWPUC[4], and HuVAD[25], to characterize their event structure. We then introduce two strategies for temporal event localization: a score-refinement pipeline with hierarchical Gaussian smoothing and adaptive binarization, and an end-to-end Dual-Branch Model that directly generates event-level detections. Finally, we establish the first event-based evaluation standard for VAD by adapting Temporal Action Localization metrics, including tIoU-based event matching and multi-threshold F1 evaluation. Our results quantify a substantial performance gap: while all SoTA models achieve frame-level AUC-ROC exceeding 52% on the NWPUC[4], their event-level localization precision falls below 10% even at a minimal tIoU=0.2, with an average event-level F1 of only 0.11 across all thresholds. The code base for this work is available at https://github.com/TeCSAR-UNCC/EventCentric-VAD.",
+      "authors": [
+        {
+          "name": "Narges Rashvand"
+        },
+        {
+          "name": "Shanle Yao"
+        },
+        {
+          "name": "Armin Danesh Pazho"
+        },
+        {
+          "name": "Babak Rahimi Ardabili"
+        },
+        {
+          "name": "Hamed Tabkhi"
+        }
+      ],
+      "published_at": "2026-04-10T13:52:18+00:00",
+      "url": "http://arxiv.org/abs/2604.09327v1",
+      "pdf_url": null,
+      "has_code_repo": false,
+      "implementation_score": 75,
+      "compute_requirements": "Moderate machine learning infrastructure (GPU-enabled machine with at least 8GB RAM). A high-end laptop or a local PC would be suitable for implementation.",
+      "contribution_opportunity": "The project provides a strong foundation for experimentation and innovation in event-centric video anomaly detection. Open-source development can lead to improved model performance, expanded dataset support, and integration of new event localization strategies."
+    }
+  }
+]

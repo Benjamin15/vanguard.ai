@@ -5,8 +5,8 @@ import polars as pl
 from pathlib import Path
 from datetime import datetime, timezone
 
-from backend.models import GithubProject, ArxivPaper, ArxivAuthor
-from backend.llm_scorer import score_paper
+from models import GithubProject, ArxivPaper, ArxivAuthor
+from llm_scorer import score_paper
 
 # Cibles statiques demandées
 GITHUB_TARGETS = ['hwchase17', 'jerryjliu', 'joaomdmoura', 'sonichi', 'jxnl', 'simonw']
@@ -18,18 +18,31 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 async def fetch_github_repos(client: httpx.AsyncClient, username: str) -> list[GithubProject]:
     try:
-        response = await client.get(f"https://api.github.com/users/{username}/repos?sort=updated&per_page=3")
+        response = await client.get(f"https://api.github.com/users/{username}/repos?sort=updated&per_page=10")
         response.raise_for_status()
         data = response.json()
         
         projects = []
         for item in data:
+            suggested_issue = None
+            if item.get("open_issues_count", 0) > 0:
+                try:
+                    iss_res = await client.get(f"https://api.github.com/repos/{item['owner']['login']}/{item['name']}/issues?per_page=1&state=open")
+                    if iss_res.status_code == 200:
+                        issues_data = iss_res.json()
+                        if issues_data:
+                            suggested_issue = issues_data[0]["title"]
+                except:
+                    pass
+
             proj = GithubProject(
                 repo_name=item["name"],
                 owner=item["owner"]["login"],
                 description=item.get("description"),
                 stars=item.get("stargazers_count", 0),
+                forks=item.get("forks_count", 0),
                 language=item.get("language"),
+                suggested_issue=suggested_issue,
                 url=item["html_url"],
                 growth_velocity=item.get("stargazers_count", 0) / 10.0,
                 good_first_issues=item.get("open_issues_count", 0),
@@ -45,10 +58,9 @@ async def fetch_github_repos(client: httpx.AsyncClient, username: str) -> list[G
 async def fetch_arxiv_papers(client: httpx.AsyncClient, author: str) -> list[ArxivPaper]:
     try:
         # Vraie API ArXiv (Atom XML feed)
-        search_query = f'%22{author.replace(" ", "+")}%22'
-        url = f'http://export.arxiv.org/api/query?search_query=au:{search_query}&max_results=2&sortBy=submittedDate&sortOrder=desc'
-        
-        response = await client.get(url)
+        search_query = f'au:{author.replace(" ", "+")}'
+        url = f'http://export.arxiv.org/api/query?search_query={search_query}&max_results=5&sortBy=submittedDate&sortOrder=descending'
+        response = await client.get(url, follow_redirects=True)
         response.raise_for_status()
         
         root = ET.fromstring(response.text)
@@ -83,7 +95,7 @@ async def fetch_arxiv_papers(client: httpx.AsyncClient, author: str) -> list[Arx
         return []
 
 async def run_ingestion():
-    print("Démarrage du worker d'ingestion ArxHub (Mode IA Locale Llama 3)...")
+    print("Démarrage du worker d'ingestion vanguard.ai (Mode IA Locale Llama 3)...")
     async with httpx.AsyncClient() as client:
         # 1. Fetch Github
         print("Chargement Github...")
@@ -103,17 +115,21 @@ async def run_ingestion():
         print("Évaluation IA locale en cours (cela peut prendre quelques secondes par article)...")
         paper_dicts = []
         for p in all_papers:
+            d = p.model_dump()
             try:
                 # Appel du modèle local via instructor/Ollama
                 score_result = await score_paper(p)
-                d = p.model_dump()
                 d["implementation_score"] = score_result.implementation_score
                 d["compute_requirements"] = score_result.compute_requirements
                 d["contribution_opportunity"] = score_result.contribution_opportunity
-                paper_dicts.append(d)
                 print(f"✅ Évalué: {p.title[:40]}... -> Score: {score_result.implementation_score}")
             except Exception as e:
-                print(f"❌ Erreur LLM sur {p.title[:40]}... : {e}")
+                print(f"❌ Erreur IA ignorée sur {p.title[:40]}... (sauvegarde forcée)")
+                d["implementation_score"] = 50
+                d["compute_requirements"] = "Inconnu (Erreur IA)"
+                d["contribution_opportunity"] = "Non évalué car le modèle local a pris trop de temps ou a échoué."
+            
+            paper_dicts.append(d)
 
         # 4. Stockage Polars en .parquet
         if all_projects:

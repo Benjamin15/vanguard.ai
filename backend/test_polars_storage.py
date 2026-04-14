@@ -1,7 +1,7 @@
 import pytest
 import polars as pl
 from pathlib import Path
-from backend.models import ArxivAuthor, ArxivPaper
+from models import ArxivAuthor, ArxivPaper
 from datetime import datetime, timezone
 
 def test_writing_and_reading_polars_parquet(tmp_path: Path):

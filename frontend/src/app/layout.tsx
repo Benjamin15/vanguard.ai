@@ -7,7 +7,7 @@ import { Sidebar } from "@/components/Sidebar";
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "ArxHub - AI Tech Watch",
+  title: "vanguard.ai - AI Tech Watch",
   description: "Monitor emerging open-source AI projects and ArXiv papers for implementation opportunities.",
 };
 
@@ -17,7 +17,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="fr" className={`${inter.variable}`}>
+    <html lang="fr" className={`${inter.variable}`} suppressHydrationWarning>
       <body className="antialiased">
         <QueryProvider>
           <div className="flex min-h-screen">

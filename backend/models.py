@@ -9,7 +9,9 @@ class GithubProject(BaseModel):
     owner: str = Field(..., description="Owner of the repository")
     description: Optional[str] = None
     stars: int = 0
+    forks: int = 0
     language: Optional[str] = None
+    suggested_issue: Optional[str] = None
     url: str
     growth_velocity: float = Field(default=0.0, description="Metric for star growth over time")
     good_first_issues: int = Field(default=0, description="Number of good first issues available")

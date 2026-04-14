@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Bookmark, FileText, Github } from "lucide-react";
+import { Bookmark, FileText, Code2 } from "lucide-react";
 import clsx from "clsx";
 
 type FavoriteItem = {
@@ -40,7 +40,7 @@ export default function FavoritesPage() {
           {favorites.map((fav) => (
             <div key={fav.id} className="glass-panel p-5 flex items-start gap-4 hover:bg-white/5 transition-colors">
               <div className={clsx("p-3 rounded-xl", fav.type === "project" ? "bg-blue-500/10 text-blue-400" : "bg-primary/10 text-primary")}>
-                {fav.type === "project" ? <Github className="w-6 h-6" /> : <FileText className="w-6 h-6" />}
+                {fav.type === "project" ? <Code2 className="w-6 h-6" /> : <FileText className="w-6 h-6" />}
               </div>
               <div className="flex-1">
                 <div className="text-xs uppercase tracking-wider text-muted font-bold mb-1">

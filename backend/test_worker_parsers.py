@@ -1,7 +1,7 @@
 import pytest
 from bs4 import BeautifulSoup # optional but typical, here we'll mock httpx directly
 from unittest.mock import AsyncMock, patch
-from backend.worker import fetch_github_repos
+from worker import fetch_github_repos
 
 @pytest.mark.asyncio
 async def test_fetch_github_repos_mocked():

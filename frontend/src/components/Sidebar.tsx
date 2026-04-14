@@ -22,7 +22,7 @@ export function Sidebar() {
           <LayoutDashboard className="text-white w-5 h-5" />
         </div>
         <h1 className="text-xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-white to-muted">
-          ArxHub
+          vanguard.ai
         </h1>
       </div>
 
@@ -59,7 +59,7 @@ export function Sidebar() {
       {/* Footer */}
       <div className="px-3 mt-auto">
         <div className="p-4 rounded-xl bg-gradient-to-br from-white/5 to-transparent border border-white/5 text-sm text-muted">
-          <p className="font-medium text-white mb-1">PoC ArxHub</p>
+          <p className="font-medium text-white mb-1">PoC vanguard.ai</p>
           <p className="text-xs">Propulsé par Polars & Next.js</p>
         </div>
       </div>
