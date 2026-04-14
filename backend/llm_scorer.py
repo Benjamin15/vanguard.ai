@@ -3,11 +3,13 @@ import instructor
 from openai import AsyncOpenAI
 from models import ArxivPaper, ScoringResult
 
-# Initialize the OpenAI client and patch it with Instructor
-# This allows us to get structured Pydantic models back gracefully.
-# By default we use the standard OpenAI API but it's mockable for tests.
+# Initialise OpenAI pointé vers l'Ollama local
 client = instructor.from_openai(
-    AsyncOpenAI(api_key=os.environ.get("OPENAI_API_KEY", "dummy_key_for_tests"))
+    AsyncOpenAI(
+        base_url="http://localhost:11434/v1",
+        api_key="ollama" # La clé n'a aucune importance en local
+    ),
+    mode=instructor.Mode.JSON
 )
 
 async def score_paper(paper: ArxivPaper) -> ScoringResult:
@@ -24,7 +26,7 @@ async def score_paper(paper: ArxivPaper) -> ScoringResult:
     """
     
     scoring: ScoringResult = await client.chat.completions.create(
-        model="gpt-4o-mini",
+        model="llama3",
         response_model=ScoringResult,
         messages=[
             {
@@ -45,7 +47,7 @@ async def score_project(description: str) -> ScoringResult:
     Similar LLM evaluation but focused on an existing Github project's contribution opportunity.
     """
     scoring: ScoringResult = await client.chat.completions.create(
-        model="gpt-4o-mini",
+        model="llama3",
         response_model=ScoringResult,
         messages=[
             {

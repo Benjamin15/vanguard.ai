@@ -1,5 +1,6 @@
 import asyncio
 import httpx
+import xml.etree.ElementTree as ET
 import polars as pl
 from pathlib import Path
 from datetime import datetime, timezone
@@ -9,14 +10,14 @@ from backend.llm_scorer import score_paper
 
 # Cibles statiques demandées
 GITHUB_TARGETS = ['hwchase17', 'jerryjliu', 'joaomdmoura', 'sonichi', 'jxnl', 'simonw']
-ARXIV_AUTHORS = ['Shunyu Yao', 'Omar Khattab', 'Tri Dao', 'Nathan Lambert']
+# Mots-clés ou auteurs pour ArXiv
+ARXIV_AUTHORS = ['Shunyu Yao', 'Omar Khattab']
 
 DATA_DIR = Path(__file__).parent / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 async def fetch_github_repos(client: httpx.AsyncClient, username: str) -> list[GithubProject]:
     try:
-        # Appel API Github. (limité à 60/hr sans token)
         response = await client.get(f"https://api.github.com/users/{username}/repos?sort=updated&per_page=3")
         response.raise_for_status()
         data = response.json()
@@ -30,7 +31,7 @@ async def fetch_github_repos(client: httpx.AsyncClient, username: str) -> list[G
                 stars=item.get("stargazers_count", 0),
                 language=item.get("language"),
                 url=item["html_url"],
-                growth_velocity=item.get("stargazers_count", 0) / 10.0, # Dummy velocity for POC
+                growth_velocity=item.get("stargazers_count", 0) / 10.0,
                 good_first_issues=item.get("open_issues_count", 0),
                 created_at=datetime.fromisoformat(item["created_at"].replace('Z', '+00:00')),
                 updated_at=datetime.fromisoformat(item["updated_at"].replace('Z', '+00:00')),
@@ -38,58 +39,92 @@ async def fetch_github_repos(client: httpx.AsyncClient, username: str) -> list[G
             projects.append(proj)
         return projects
     except Exception as e:
-        print(f"Erreur avec Github {username} : {e}")
+        print(f"Erreur HTTPX Github pour {username} : {e}")
         return []
 
 async def fetch_arxiv_papers(client: httpx.AsyncClient, author: str) -> list[ArxivPaper]:
-    # Mocking the XML ArXiv parsing for this PoC. Real code would parse `http://export.arxiv.org/api/query`.
-    return [
-        ArxivPaper(
-            title=f"Advanced LLM Routing by {author}",
-            summary="This paper introduces a new efficient routing mechanism for Mixture of Experts.",
-            authors=[ArxivAuthor(name=author)],
-            published_at=datetime.now(timezone.utc),
-            url="https://arxiv.org/abs/2401.00000",
-            has_code_repo=False
-        )
-    ]
+    try:
+        # Vraie API ArXiv (Atom XML feed)
+        search_query = f'%22{author.replace(" ", "+")}%22'
+        url = f'http://export.arxiv.org/api/query?search_query=au:{search_query}&max_results=2&sortBy=submittedDate&sortOrder=desc'
+        
+        response = await client.get(url)
+        response.raise_for_status()
+        
+        root = ET.fromstring(response.text)
+        ns = {'atom': 'http://www.w3.org/2005/Atom'}
+        
+        papers = []
+        for entry in root.findall('atom:entry', ns):
+            title = entry.find('atom:title', ns).text.strip().replace('\n', ' ')
+            summary = entry.find('atom:summary', ns).text.strip().replace('\n', ' ')
+            published_str = entry.find('atom:published', ns).text
+            published_at = datetime.fromisoformat(published_str.replace('Z', '+00:00'))
+            paper_url = entry.find('atom:id', ns).text
+            
+            # Fetch authors
+            authors = []
+            for author_node in entry.findall('atom:author', ns):
+                name = author_node.find('atom:name', ns).text
+                authors.append(ArxivAuthor(name=name))
+                
+            papers.append(ArxivPaper(
+                title=title,
+                summary=summary,
+                authors=authors,
+                published_at=published_at,
+                url=paper_url,
+                has_code_repo=False
+            ))
+            
+        return papers
+    except Exception as e:
+        print(f"Erreur HTTPX ArXiv pour {author} : {e}")
+        return []
 
 async def run_ingestion():
-    print("Démarrage du worker d'ingestion ArxHub...")
+    print("Démarrage du worker d'ingestion ArxHub (Mode IA Locale Llama 3)...")
     async with httpx.AsyncClient() as client:
         # 1. Fetch Github
+        print("Chargement Github...")
         all_projects = []
         for user in GITHUB_TARGETS:
             repos = await fetch_github_repos(client, user)
             all_projects.extend(repos)
 
         # 2. Fetch ArXiv
+        print("Chargement ArXiv...")
         all_papers = []
         for author in ARXIV_AUTHORS:
             papers = await fetch_arxiv_papers(client, author)
             all_papers.extend(papers)
 
-        # 3. Simulate Scorer Appending for the PoC
+        # 3. Application du LLM Local Llama 3 (Ollama)
+        print("Évaluation IA locale en cours (cela peut prendre quelques secondes par article)...")
         paper_dicts = []
         for p in all_papers:
-            # We would normally do : score = await score_paper(p)
-            # but to ensure CI/CD and script runs without OpenAI Key :
-            d = p.model_dump()
-            d["implementation_score"] = 85 if "Dao" in p.authors[0].name else 95
-            d["compute_requirements"] = "1x H100 GPU"
-            d["contribution_opportunity"] = "Create a reference implementation of the routing algorithm."
-            paper_dicts.append(d)
+            try:
+                # Appel du modèle local via instructor/Ollama
+                score_result = await score_paper(p)
+                d = p.model_dump()
+                d["implementation_score"] = score_result.implementation_score
+                d["compute_requirements"] = score_result.compute_requirements
+                d["contribution_opportunity"] = score_result.contribution_opportunity
+                paper_dicts.append(d)
+                print(f"✅ Évalué: {p.title[:40]}... -> Score: {score_result.implementation_score}")
+            except Exception as e:
+                print(f"❌ Erreur LLM sur {p.title[:40]}... : {e}")
 
         # 4. Stockage Polars en .parquet
         if all_projects:
             df_proj = pl.DataFrame([p.model_dump() for p in all_projects])
             df_proj.write_parquet(DATA_DIR / "projects.parquet")
-            print(f"Sauvegardé {len(df_proj)} projets Github dans projects.parquet")
+            print(f"Sauvegardé {len(df_proj)} projets Github.")
             
-        if all_papers:
+        if paper_dicts:
             df_papers = pl.DataFrame(paper_dicts)
             df_papers.write_parquet(DATA_DIR / "papers.parquet")
-            print(f"Sauvegardé {len(df_papers)} papiers ArXiv dans papers.parquet")
+            print(f"Sauvegardé {len(df_papers)} papiers ArXiv.")
             
     print("Ingestion terminée avec succès.")
 
